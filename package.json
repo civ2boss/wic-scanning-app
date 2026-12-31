@@ -44,6 +44,7 @@
     "baseline-browser-mapping": "^2.10.12",
     "fake-indexeddb": "^6.2.7",
     "jsdom": "^28.1.0",
+    "tsx": "^4.23.18",
     "vitest": "^4.0.18"
   }
 }

@@ -1,5 +1,44 @@
 import { load } from "cheerio";
 
+const EXCLUDED_LINK_PATTERN =
+  /removed|recent[\s_-]*changes|bulk[\s_-]*additions|simplified/i;
+const FULL_APL_PATTERN = /full[\s_-]*apl|approved[\s_-]*product[\s_-]*list/i;
+
+export function extractAPLUrlFromHtml(
+  html: string,
+  baseUrl: string = "https://nyswicvendors.com/upc-resources/",
+): string {
+  const $ = load(html);
+  const candidates: Array<{ href: string; text: string }> = [];
+
+  $("a").each((_, element) => {
+    const href = $(element).attr("href")?.trim();
+    if (!href) return;
+    if (!/\.xlsx?(?:\?|$)/i.test(href) && !/\/excel/i.test(href)) return;
+
+    const text = $(element).text().replace(/\s+/g, " ").trim();
+    candidates.push({ href, text });
+  });
+
+  if (candidates.length === 0) {
+    throw new Error("APL URL not found in external page content");
+  }
+
+  const eligible = candidates.filter(
+    (c) => !EXCLUDED_LINK_PATTERN.test(`${c.text} ${c.href}`),
+  );
+
+  const chosen =
+    eligible.find((c) => FULL_APL_PATTERN.test(`${c.text} ${c.href}`)) ||
+    eligible.find((c) => /\bapl\b|apl/i.test(`${c.text} ${c.href}`)) ||
+    eligible[0] ||
+    candidates[0];
+
+  return chosen.href.startsWith("http")
+    ? chosen.href
+    : new URL(chosen.href, baseUrl).toString();
+}
+
 export async function findCurrentAPLUrl(): Promise<string> {
   const wicAPLWebsiteUrl = "https://nyswicvendors.com/upc-resources/";
 
@@ -31,29 +70,7 @@ export async function findCurrentAPLUrl(): Promise<string> {
     }
 
     const html = await response.text();
-    const $ = load(html);
-    let aplUrl: string | null = null;
-
-    $("a").each((_, element) => {
-      const href = $(element).attr("href");
-      const text = $(element).text().toLowerCase();
-
-      // Logic matching your find-apl-link.ts
-      if (
-        (href && text.includes("full-apl")) ||
-        href?.includes(".xlsx") ||
-        href?.match(/\/excel/i)
-      ) {
-        aplUrl = href.startsWith("http")
-          ? href
-          : new URL(href, wicAPLWebsiteUrl).toString();
-        return false;
-      }
-    });
-
-    if (!aplUrl) {
-      throw new Error("APL URL not found in external page content");
-    }
+    const aplUrl = extractAPLUrlFromHtml(html, wicAPLWebsiteUrl);
 
     console.log("[DEBUG] findCurrentAPLUrl: Found URL", { aplUrl });
     return aplUrl;

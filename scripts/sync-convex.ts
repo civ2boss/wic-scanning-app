@@ -49,7 +49,7 @@ async function syncToConvex() {
     }
 
     const syncTimestamp = Date.now();
-    const BATCH_SIZE = 500;
+    const BATCH_SIZE = 200;
     let processedCount = 0;
 
     console.log("⬆️  Uploading snapshot to Convex...");
@@ -73,21 +73,18 @@ async function syncToConvex() {
     }
 
     console.log("\n🧹 Purging discontinued/stale products...");
-    let cursor: string | null = null;
     let isDone = false;
     let purgedCount = 0;
     while (!isDone) {
       const purgeRes: {
         deletedCount: number;
-        continueCursor: string;
+        continueCursor: string | null;
         isDone: boolean;
       } = await convex.mutation(api.sync.purgeStaleProducts, {
         syncTimestamp,
-        cursor,
-        batchSize: 1000,
+        batchSize: 250,
       });
       purgedCount += purgeRes.deletedCount;
-      cursor = purgeRes.continueCursor;
       isDone = purgeRes.isDone;
     }
     console.log(`   Purged ${purgedCount.toLocaleString()} stale products ✅`);
